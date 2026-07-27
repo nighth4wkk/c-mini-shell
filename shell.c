@@ -18,7 +18,7 @@
 #define CLOSE_COLOR "\033[0m"
 #define WHITE "\033[37m"    
 
-void logs(char* command, struct tm* now) { /* надо добавить проверку, чтоб файл огромным не был и очищался иногда */
+void logs(char* command, struct tm* now) {
     char* home = getenv("HOME");
     char log_path[PATH_MAX];
     if (home) {
@@ -29,11 +29,18 @@ void logs(char* command, struct tm* now) { /* надо добавить пров
     int fd = open(log_path, O_CREAT | O_WRONLY | O_APPEND, 0600);
     if (fd!=-1) {
         dprintf(fd, "date %.2d.%.2d.%.2d, time %.2d:%.2d:%.2d, command: %s", now->tm_mday, now->tm_mon, (now->tm_year)-100, now->tm_hour, now->tm_min, now->tm_sec, command); 
+    } else {
+        return;
+    }
+    off_t size = lseek(fd, 0, SEEK_CUR);
+    if (size >= 65536) {
+        ftruncate(fd, 0); /* Clear file */
+        lseek(fd, 0, SEEK_SET);
     }
     close(fd);
 }
 
-int find_id(char** input) {
+int find_id(char** input) { /* Find id of ">" or ">>" in our input*/
     int id = -1;
     for (int i=0; input[i]!=NULL; ++i) {
         if (!strcmp(input[i], ">") || !strcmp(input[i], ">>")) {
@@ -44,7 +51,7 @@ int find_id(char** input) {
     return id;
 }
 
-int find_id_pipe(char** input) {
+int find_id_pipe(char** input) { /* Find id of "|" in our input */
     int id = -1;
     for (int i=0; input[i]!=NULL; ++i) {
         if (!strcmp(input[i], "|")) {
@@ -84,18 +91,11 @@ void clear_screen() {
     printf("\e[1J\e[H");
 }
 
-void hello() {
-    printf("%sДобро пожаловать в шелл внутри шелла чооо %s\n", WHITE, CLOSE_COLOR);
-    printf("%s (недо)Функционал:\n -Смена каталогов\n -Работа с файлами\n и т.д...%s\n\n", WHITE, CLOSE_COLOR);
-    printf("%s Чобы выйти, нужно написать команду%s %sexit%s\n\n", WHITE, CLOSE_COLOR, RED, CLOSE_COLOR);
-}
-
 
 int main() {
     char prev_path[PATH_MAX] = {0};
     signal(SIGINT, SIG_IGN);
     clear_screen();
-    /*hello()*/;
     while (1) {
         char pathNew[PATH_MAX+1] = "~\0";
         char hostname[HOSTNAME_MAX+1] = {0};
@@ -123,17 +123,28 @@ int main() {
         
         printf("%s%s@%s%s:%s%s%s$ ", GREEN, pw->pw_name, hostname, CLOSE_COLOR, RED, pathNew, CLOSE_COLOR);
         fgets(command, sizeof(command), stdin);
-        /* logs */
+
         time_t mytime = time(NULL);
         struct tm* now = localtime(&mytime);
         logs(command, now);
-        /*  */
+
         char* token = strtok(command, " \n");
         input[0] = token;
         int idx = 1;   
         while (token!=NULL) {
             token = strtok(NULL, " \n");
             input[idx++] = token; 
+        }
+        
+        for (int i=0; input[i]!=NULL; ++i) {
+            if (!strncmp(input[i], "$", 1)) {
+                char* e = getenv(input[i]+1);
+                if (e!=NULL) {
+                    input[i] = e;
+                } else {
+                    input[i] = "";
+                }
+            } 
         }
     
         if (input[0] == NULL) {
@@ -220,10 +231,8 @@ int main() {
             if (pid<0) {
                 perror("fork failed");
             }
-            else if (pid == 0) { /* Код (pid = 0) созданного дочернего процесса (ребенка) */
-                signal(SIGINT, SIG_DFL); /* Действует только для дочернего процесса */
-
-                /* Первый случай с > и >> */
+            else if (pid == 0) {
+                signal(SIGINT, SIG_DFL); 
                 int idx = find_id(input);
                 if (idx!=-1 && input[1]!=NULL && (!strcmp(input[idx], ">") || !strcmp(input[idx], ">>"))) {
                     if (input[idx+1] == NULL) {
@@ -237,9 +246,9 @@ int main() {
                     } else {
                         fd = open(input[idx+1], O_CREAT | O_APPEND | O_WRONLY, 0644);
                     }
-                    dup2(fd, STDOUT_FILENO); /* Заменяет stdout на fd в рамках дочернего процесса */
+                    dup2(fd, STDOUT_FILENO);
                     close(fd);
-                    input[idx] = NULL; /* Т.к execvp парсит до NULL, обрезаем специально */
+                    input[idx] = NULL;
                 }
                 color(input);
                 execvp(input[0], input);
@@ -247,13 +256,12 @@ int main() {
                 free(input);
                 exit(1);
                 }
-                else { /* Реальный   (pid = 4567, условно) для родительского процесса (настоящего шелла) */
+                else {
                     int status;
-                    waitpid(pid, &status, 0); /* Ждет, пока дочерний процесс выполнится */
+                    waitpid(pid, &status, 0);
                 }
             }
         free(input);
     };
-
     return 0;
 }
