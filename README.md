@@ -1,33 +1,33 @@
 # Custom Linux Mini-Shell
 
-Легковесная командная оболочка для Linux, написанная на языке C. 
-Представляет собой базовый функционал оригинального шелла.
+A lightweight command shell for Linux written in C.
+It serves as a basic, functional, and original shell.
 
-## Работа кода:
+## Functional code:
 
-* **Запуск внешних команд**: создание дочерних процессов через `fork()` и замена контекста через `execvp()`.
-* **Сигналы**: игнорирование `Ctrl+C` в родительском процессе, что вместо выхода из программы позволяет сохранять дефолтное поведение шелла внутри дочерних процессов. 
-* **Конвейеры**: связывание команд через `pipe()` и перенаправление потоков с помощью `dup2()`.
-* **Перенаправление**: поддержка перенаправления `>` и `>>`.
-* **Логирование**: запись истории команд с отметкой времени в скрытый файл `~/.myshell_logs`.
+* **Executing external commands**: creating child processes via `fork()` and replacing the process context using `execvp()`.
+* **Signals**: ignoring `Ctrl+C` in the parent process, which prevents the program from exiting and allows the default shell behavior to be preserved within child processes.
+* **Pipes**: connecting commands using `pipe()` and redirecting streams with `dup2()`.
+* **Redirection**: support for `>` and `>>` redirection operators.
+* **Logging**: recording command history, along with timestamps, to a hidden file named `~/.myshell_logs`.
 
-## Функционал мини-шелла:
+## Mini-shell functionality:
 
-* **Внешние команды**: все стандартные команды.
-* **Встроенные команды**: 
-  * `cd` - стандартная смена директории с поддержкой `cd -` и `cd ~`.
-  * `pwd` - вывод текущего рабочего каталога.
-  * `exit` - завершение работы оболочки (самой программы).
-* **Перенаправления и пайпы**: работа перенаправлений `>` и `>>`, а также пайпов `|`. Стоит отметить, что пока функционал рассчитан на использование лишь 1 пайпа/перенаправления в команде
+* **External commands**: all standard commands.
+* **Built-in commands**:
+* `cd` – standard directory change, with support for `cd -` and `cd ~`. 
+* `pwd` – print the current working directory. 
+* `exit` – terminate the shell (the program itself).
+* **Redirection and pipes**: supports redirection (`>` and `>>`) as well as pipes (`|`). Note that the current implementation is limited to a maximum of one pipe or redirection per command.
 
-## Стек технологий
+## Technology stack
 
-* **Язык**: C
+* **Language**: C
 
 
-## Сборка и запуск
+## Build and execution
 
-Для сборки необходим компилятор `gcc`:
+The `gcc` compiler is required for building:
 
 ```bash
 gcc shell.c -o mini-shell
